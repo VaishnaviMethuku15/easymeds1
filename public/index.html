@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="easymedsApp">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EasyMeds</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 0; color: #0f172a; background: #f8fafc; }
+    header { 
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: white; 
+      padding: 36px 20px; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 40px; letter-spacing: 0.3px; }
+    header .tagline { margin: 6px 0 0 0; opacity: 0.9; font-size: 14px; }
+    main { max-width: 880px; margin: 24px auto; padding: 0 16px; }
+    .card { background: white; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); padding: 16px; }
+    .row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    label { font-weight: 600; font-size: 14px; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+    textarea { resize: vertical; min-height: 72px; }
+    button { background: #0ea5e9; color: white; border: 0; border-radius: 8px; padding: 10px 14px; cursor: pointer; font-weight: 600; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .muted { color: #64748b; font-size: 12px; }
+    .suggestion { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+    .suggestion h4 { margin: 0 0 8px 0; }
+    .grid { display: grid; gap: 12px; }
+    .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    @media (min-width: 720px) {
+      .row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular.min.js"></script>
+  <script src="app.js"></script>
+  <meta name="color-scheme" content="light dark">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b1220; color: #e5e7eb; }
+      .card { background: #0f172a; box-shadow: none; border: 1px solid #1f2937; }
+      input, select, textarea { background: #0b1220; border-color: #334155; color: #e5e7eb; }
+      .suggestion { border-color: #334155; }
+    }
+  </style>
+</head>
+<body ng-controller="MainCtrl as vm">
+  <header>
+    <div>
+      <h1>EasyMeds</h1>
+      <p class="tagline">Simple medicine suggestions by symptoms, age, and frequency</p>
+    </div>
+  </header>
+  <main>
+    <div class="card">
+      <form ng-submit="vm.submit()" novalidate>
+        <div class="row">
+          <div>
+            <label>Symptoms</label>
+            <textarea placeholder="e.g. fever, headache, cough" ng-model="vm.form.symptomsText"></textarea>
+            <div class="muted">Comma-separated. We'll match to known symptoms.</div>
+          </div>
+          <div class="grid grid-2">
+            <div>
+              <label>Age (years)</label>
+              <input type="number" min="0" max="120" ng-model="vm.form.age" />
+            </div>
+            <div>
+              <label>Frequency</label>
+              <select ng-model="vm.form.frequency">
+                <option value="">Select...</option>
+                <option value="acute">Acute</option>
+                <option value="recurrent">Recurrent</option>
+                <option value="chronic">Chronic</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:8px; align-items:center;">
+          <button type="submit" ng-disabled="vm.loading">Suggest Medicines</button>
+          <span class="muted" ng-if="vm.loading">Fetching suggestions…</span>
+        </div>
+      </form>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card" ng-if="vm.error">
+      <div style="color:#b91c1c;">{{ vm.error }}</div>
+    </div>
+
+    <div class="card" ng-if="vm.results">
+      <h3 style="margin-top:0;">Suggestions ({{ vm.results.count }})</h3>
+      <div class="muted" style="margin-bottom:8px;">Matched for: age {{ vm.results.inputs.age }}, {{ vm.results.inputs.frequency }}; symptoms: {{ vm.results.inputs.symptoms.join(', ') }}</div>
+      
+      <!-- Pediatric Alert Box -->
+      <div ng-if="vm.results.inputs.age <= 12" style="background: #fef3c7; border: 2px solid #f59e0b; border-radius: 8px; padding: 12px; margin: 12px 0; text-align: center;">
+        <div style="color: #92400e; font-weight: bold; font-size: 16px;">
+          ⚠️ PEDIATRIC ALERT ⚠️
+        </div>
+        <div style="color: #92400e; font-weight: 600; margin-top: 4px;">
+          CONSULT A PEDIATRICIAN BEFORE GIVING ANY MEDICINE TO CHILDREN
+        </div>
+        <div style="color: #92400e; font-size: 14px; margin-top: 4px;">
+          These suggestions are for reference only. Always seek professional medical advice for children.
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));">
+        <div class="suggestion" ng-repeat="s in vm.results.suggestions" ng-style="{
+          'border-left': s.suitability.ageSuitable && s.suitability.frequencySuitable ? '4px solid #10b981' : 
+                        s.suitability.ageSuitable || s.suitability.frequencySuitable ? '4px solid #f59e0b' : 
+                        '4px solid #ef4444'
+        }">
+          <h4>{{ s.name }}</h4>
+          <div class="muted">Matched symptoms: {{ s.matchedSymptoms }}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 8px 0;">
+            <span style="font-size:11px; padding:3px 6px; border-radius:999px;" ng-style="{background: s.suitability.ageSuitable ? '#d1fae5' : '#fee2e2', color: s.suitability.ageSuitable ? '#065f46' : '#991b1b', border: '1px solid ' + (s.suitability.ageSuitable ? '#34d399' : '#fca5a5')}">
+              Age: {{ s.suitability.ageSuitable ? '✓ Perfect' : '✗ Not ideal' }} ({{ s.minAgeYears }}–{{ s.maxAgeYears }})
+            </span>
+            <span style="font-size:11px; padding:3px 6px; border-radius:999px;" ng-style="{background: s.suitability.frequencySuitable ? '#d1fae5' : '#fee2e2', color: s.suitability.frequencySuitable ? '#065f46' : '#991b1b', border: '1px solid ' + (s.suitability.frequencySuitable ? '#34d399' : '#fca5a5')}">
+              Frequency: {{ s.suitability.frequencySuitable ? '✓ Perfect' : '✗ Not ideal' }}
+            </span>
+          </div>
+          <div ng-if="s.dosage"><strong>Dosage:</strong> {{ s.dosage }}</div>
+          <div ng-if="s.notes"><strong>Notes:</strong> {{ s.notes }}</div>
+          <div ng-if="s.contraindications && s.contraindications.length">
+            <strong>Contraindications:</strong> {{ s.contraindications.join(', ') }}
+          </div>
+        </div>
+      </div>
+      <div ng-if="!vm.results.suggestions.length" class="muted">No matches found. Try different symptoms.</div>
+    </div>
+  </main>
+  
+</body>
+</html>
+
+
+
+
